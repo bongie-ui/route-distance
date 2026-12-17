@@ -5,10 +5,10 @@
 <title>Route distance in km</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="preconnect" href="https://tiles.openfreemap.org">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@500;700;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@600&family=Overpass:wght@500;700;800&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css">
 <style>
-:root{color-scheme:light;--route:#7a22cc;--ink:#1c2330;--soft:#5b6474;--line:#dfe2e8;--wash:#f3f4f7;--paper:#fff}
+:root{color-scheme:light;--route:#7a22cc;--ink:#2b1745;--soft:#67577d;--line:#e6dbf4;--wash:#f5effc;--paper:#fff}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;margin:0}
 body{display:flex;flex-direction:column;background:var(--paper);color:var(--ink);font:500 16px/1.35 Overpass,"Segoe UI",system-ui,sans-serif;overflow:hidden}
@@ -16,6 +16,7 @@ button,input{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:3px solid #1b6fe0;outline-offset:2px}
 [hidden]{display:none!important}
+.hand{font-family:Caveat,"Segoe Print","Bradley Hand",cursive;font-weight:600;color:var(--route)}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -37,7 +38,7 @@ button{cursor:pointer}
 #hits small{display:block;color:var(--soft);font-size:14px}
 #hits p{margin:0;padding:10px;color:var(--soft)}
 #hint{position:absolute;z-index:2;left:50%;bottom:26px;transform:translateX(-50%);width:max-content;max-width:calc(100% - 32px);margin:0;padding:11px 16px 9px;background:var(--ink);color:#fff;border-radius:8px;text-align:center;pointer-events:none}
-#hint small{color:#c9cfda;font-size:15px}
+#hint small{color:#dccdf0;font-size:15px}
 .touch{display:none}
 @media(pointer:coarse){.touch{display:inline}.mouse{display:none}}
 #stage .maplibregl-ctrl-group{border-radius:8px;box-shadow:0 1px 5px #0003}
@@ -48,9 +49,22 @@ button{cursor:pointer}
 .km{width:22px;height:22px;border-radius:50%;background:#fff;border:2px solid var(--route);color:var(--route);font:800 12px/20px Overpass,sans-serif;text-align:center;pointer-events:none}
 .start{width:16px;height:16px;border-radius:50%;background:#fff;border:5px solid var(--ink);pointer-events:none}
 .tag{z-index:2;background:var(--route);color:#fff;font:800 16px/1 Overpass,sans-serif;padding:8px 10px 5px;border-radius:6px;white-space:nowrap;pointer-events:none;box-shadow:0 1px 4px #0005}
+#love{position:absolute;inset:0;width:100%;height:100%;z-index:4;pointer-events:none}
+#hello{position:absolute;z-index:2;top:38%;left:50%;width:min(620px,88%);margin:0;transform:translate(-50%,-50%) rotate(-3deg);text-align:center;font-size:clamp(34px,6vw,60px);line-height:1.05;pointer-events:none;text-shadow:0 0 6px #fff,0 0 12px #fff,0 0 22px #fff,0 0 34px #fff;animation:hello 5.2s ease both}
+#hello small{display:block;font-size:.62em;margin-top:.15em}
+@keyframes hello{0%{opacity:0;margin-top:16px}14%,78%{opacity:1;margin-top:0}100%{opacity:0;margin-top:-10px}}
+#map .km,#map .tag,#map .start{transition:opacity .25s}
+#map.heart .km,#map.heart .tag,#map.heart .start,#map.heart .secret{opacity:0!important}
+.secret{width:36px;height:34px;padding:0;border:0;background:none;display:grid;place-items:center;color:#fff;font:800 12px/1 Overpass,sans-serif;z-index:1}
+.secret svg{position:absolute;inset:0;width:100%;height:100%}
+.secret span{position:relative;margin-top:-1px}
+.secret em{position:absolute;bottom:40px;left:50%;width:max-content;max-width:210px;transform:translateX(-50%) rotate(-2deg);padding:9px 14px 10px;background:#fff;border-radius:4px;box-shadow:0 3px 12px #2b174544;font-style:normal;font-size:21px;line-height:1.1}
+#msg.hand{display:block;font-size:20px;line-height:1.05}
+#chatlog .hand{background:#fff;border:1.5px solid #d9c3f3;color:var(--route);font-size:22px;line-height:1.1;padding:8px 13px 9px}
 #chatbtn{position:absolute;z-index:3;right:12px;bottom:46px;width:56px;height:56px;border:0;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;box-shadow:0 2px 8px #0005}
-#chatbtn:hover{background:#2c3647}
+#chatbtn:hover{background:var(--route)}
 #chat{position:absolute;z-index:5;right:12px;bottom:12px;width:350px;max-width:calc(100% - 24px);height:clamp(min(330px,100% - 24px),100% - 236px,460px);display:flex;flex-direction:column;background:var(--paper);border-radius:12px;box-shadow:0 4px 22px #0005}
+#chat{transition:opacity .3s}#chat.away{opacity:0;pointer-events:none}
 #chat header{display:flex;align-items:center;justify-content:space-between;padding:6px 6px 6px 16px;border-bottom:1px solid var(--line)}
 #chat h2{margin:0;padding-top:3px;font-size:17px;font-weight:800}
 #chatclose{width:44px;height:44px;border:0;background:none;border-radius:8px;display:grid;place-items:center}
@@ -86,11 +100,13 @@ button{cursor:pointer}
     </form>
     <ul id="hits" hidden></ul>
   </div>
+  <canvas id="love" aria-hidden="true"></canvas>
+  <p id="hello" class="hand" hidden></p>
   <p id="hint">
     <span class="mouse">Hold the mouse button and draw along a road or path<br><small>Scroll to zoom. Hold Space to drag the map.<br>Or use the chat button to ask for a distance.</small></span>
     <span class="touch">Draw along a road or path with one finger<br><small>Use two fingers to move and zoom the map.<br>Or tap the chat button to ask for a distance.</small></span>
   </p>
-  <button id="chatbtn" aria-label="Ask for a route by distance" title="Ask for a route by distance" aria-expanded="false" aria-controls="chat"><svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 4c5.5 0 9.5 3.5 9.5 8s-4 8-9.5 8c-1.1 0-2.2-.15-3.2-.43L5 22l.9-4.3C4.4 16.2 3.5 14.2 3.5 12c0-4.5 4-8 9.5-8Z"/><path d="M9 12h.01M13 12h.01M17 12h.01"/></svg></button>
+  <button id="chatbtn" aria-label="Ask for a route by distance" title="Ask for a route by distance" aria-expanded="false" aria-controls="chat"><svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 4c5.5 0 9.5 3.5 9.5 8s-4 8-9.5 8c-1.1 0-2.2-.15-3.2-.43L5 22l.9-4.3C4.4 16.2 3.5 14.2 3.5 12c0-4.5 4-8 9.5-8Z"/><path d="M13 15.6c-2.600-1.700-3.700-2.900-3.700-4.300 0-1.100.8-1.900 1.800-1.900.8 0 1.500.5 1.900 1.200.4-.7 1.100-1.200 1.900-1.200 1 0 1.800.8 1.800 1.900 0 1.400-1.100 2.600-3.700 4.300Z" fill="currentColor" stroke="none"/></svg></button>
   <section id="chat" hidden aria-label="Ask for a route by distance">
     <header><h2>Find me a route</h2><button id="chatclose" aria-label="Close chat"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m4 4 10 10M14 4 4 14"/></svg></button></header>
     <div id="chatlog" role="log" aria-live="polite" tabindex="0" aria-label="Conversation"></div>
@@ -138,7 +154,7 @@ button{cursor:pointer}
 <footer id="dock">
   <div id="sign">
     <p id="plate"><span id="km">0.00</span><small>km</small></p>
-    <p id="note" aria-live="polite"><b id="time"></b><span id="msg">Your route distance</span></p>
+    <p id="note" aria-live="polite"><b id="time"></b><span id="msg">Where shall we go?</span></p>
   </div>
   <div id="tools">
     <div id="mode" role="group" aria-label="What dragging does">
@@ -164,6 +180,33 @@ const STYLE   = 'https://tiles.openfreemap.org/styles/liberty';              // 
 const ROUTER  = 'https://routing.openstreetmap.de/routed-foot';              // walking paths; routed-bike and routed-car also exist
 const IMAGERY = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
 const WALK    = 5;                                                           // km/h, for the time estimate
+
+/* ---------- the sweet part: change any of these words ----------
+   {you} becomes the name, and {,you} becomes a comma and the name (or nothing when there is no name).
+   Leave name empty and put it at the end of the link instead (…/index.html#Name),
+   so it never shows in the public code. */
+const SWEET = {
+  name: '',
+  ask: 'Where are we walking today?',
+  late: 'Still up? Let’s plan a walk for tomorrow.',
+  loop: ['It ends where it starts{,you}, so I get to walk you home.', 'A full circle{,you}. I’d go round again if you asked.', 'No shortcuts on this one. I checked.'],
+  open: ['It ends somewhere new{,you}. I like that, with you.', 'One way. We’ll find the way home together.'],
+  back: ['Same road twice{,you}, so twice the time with you.', 'There and back. I’m in no hurry.'],
+  far: [[2,'Short one. I’ll walk slowly.'], [5,'I’d like to be there for every step.'], [12,'Long enough for all my questions.'], [25,'You pick the music, I’ll carry the water.'], [999,'After this one, dinner is on me.']],
+  secret: ['You found it. This is my favourite kilometre.', 'Good place to stop and share a cold drink.', 'If you’re reading this{,you}, you owe me a smile.'],
+  path: 'with you{,you}',                                                          // small words written along the route
+  chat: [
+    [/^(hi|hey+|hello|salibonani|sawubona|mhoro|good (morning|afternoon|evening))\b/, 'Hey {you}. I was hoping you’d say something. How far are we going?'],
+    [/\b(thanks?|thank you|thanx|ngiyabonga|siyabonga|ndatenda|maita)\b/, 'Anytime. Really, any time.'],
+    [/\b(i )?(love|like) (you|u|it|this)\b/, 'Careful. Say that again and I’ll plan us a 42 km walk.'],
+    [/\bmiss (you|u)\b/, 'Then pick a distance and let’s fix that.'],
+    [/\bwho (made|built|did)\b/, 'Someone who was smiling the whole time.'],
+    [/\b(tired|lazy|hot outside|too far)\b/, 'Then we do 2 km and ice cream.'],
+    [/\b(cute|sweet|aww*|lovely|beautiful)\b/, 'Look who’s talking.']
+  ]
+};
+const reduce = matchMedia('(prefers-reduced-motion:reduce)').matches;
+const pick = a => a[Math.floor(Math.random()*a.length)];
 
 const $ = id => document.getElementById(id);
 const mem = {
@@ -278,7 +321,9 @@ const add = (raw, {tap=false, fixed=false, mpp=1}={}) => {
       catch (e) { say(e.message==='far' || /^No/.test(e.message) ? 'No mapped path there, so your line was kept as drawn' : 'Path service not reachable, so your line was kept as drawn') }
       if (prev && dist(p[0], last(prev.pts)) > .05) p = [last(prev.pts), ...p];
     }
+    const was = prev ? Math.floor(length(segs().slice(0, segs().indexOf(seg)).flatMap(s => s.pts))/1000) : 0;
     seg.pts = p; seg.busy = false; paint();
+    if (ready && !fixed && segs().includes(seg) && Math.floor(length(whole())/1000) > was) { const q = map.project(last(p)); blossoms(q.x, q.y-30, 9) }   // a few flowers for every new km
   })();
   commit([...segs(), seg]);
 };
@@ -402,14 +447,29 @@ const km = m => (m/1000).toFixed(2);
 const clock = m => { const min = Math.round(m/1000/WALK*60); return min<1 ? 'Under 1 min' : min<60 ? min+' min' : Math.floor(min/60)+' h '+String(min%60).padStart(2,'0')+' min' };
 let map, ready = false, live = null, marks = [], tag, startDot;
 
+const HEART = 'M18 31C7 23.500 2 18 2 11.500 2 6.500 5.800 3 10.200 3c3.200 0 6.200 1.800 7.800 5 1.600-3.200 4.600-5 7.800-5C30.200 3 34 6.500 34 11.500 34 18 29 23.500 18 31Z';
+const secret = n => {                                                        // the middle marker is a heart with a note behind it
+  const el = document.createElement('button'); el.type = 'button'; el.className = 'secret'; el.setAttribute('aria-label', 'A note at kilometre '+n);
+  el.innerHTML = '<svg viewBox="0 0 36 34"><path d="'+HEART+'" fill="#7a22cc" stroke="#fff" stroke-width="2.5"/></svg><span>'+(+n)+'</span>';
+  const words = SWEET.secret[n % SWEET.secret.length];
+  for (const t of ['pointerdown','mousedown','touchstart','dblclick']) el.addEventListener(t, e => e.stopPropagation(), {passive:true});
+  el.onclick = e => {
+    e.stopPropagation(); const open = el.querySelector('em'); if (open) return open.remove();
+    const note = document.createElement('em'); note.className = 'hand'; note.setAttribute('role','status'); note.textContent = say_(words); el.append(note); el.style.zIndex = 5;
+    const r = el.getBoundingClientRect(), b = $('stage').getBoundingClientRect(); blossoms(r.left-b.left+18, r.top-b.top+10, 7);
+  };
+  return new maplibregl.Marker({element:el});
+};
 const fc = p => ({type:'Feature', properties:{}, geometry:{type:'LineString', coordinates:p.length>1 ? p : []}});
 const paint = () => {
   const all = whole(), draw = live ? [...(all.length ? [last(all)] : []), ...live] : [], busy = segs().some(s => s.busy);
   const m = length(all) + length(draw);
   $('km').textContent = km(m);
-  document.title = m ? km(m)+' km route' : 'Route distance in km';
+  document.title = m ? km(m)+' km with you' : 'Route distance in km';
   $('time').textContent = m ? clock(m)+' on foot' : '';
-  $('msg').textContent = busy ? 'Following the path…' : text || (m ? 'Walking at '+WALK+' km/h' : all.length ? 'Start placed. Draw or tap to go on.' : 'Your route distance');
+  const sweet = m && !busy && !text && !live;
+  $('msg').textContent = busy ? 'Following the path…' : text || (sweet ? SWEET.far.find(f => m/1000 < f[0])[1] : m ? 'Walking at '+WALK+' km/h' : all.length ? 'Start placed. Draw or tap to go on.' : 'Where shall we go?');
+  $('msg').className = sweet ? 'hand' : '';
   $('hint').hidden = !!(all.length || live || !$('chat').hidden);
   $('undo').disabled = !at; $('redo').disabled = at >= hist.length-1;
   $('clear').disabled = !all.length;
@@ -425,6 +485,7 @@ const paint = () => {
   const total = length(all)/1000, step = [1,2,5,10,20,50,100,200,500].find(s => total/s <= 24) || 1000;
   const at_ = Array.from({length:Math.max(0, Math.floor((total-.08)/step))}, (_,i) => (i+1)*step);   // none right under the end label
   marks = along(all, at_.map(k => k*1000)).map((c,i) => {
+    if (i === Math.floor(at_.length/2)) return secret(at_[i]).setLngLat(c).addTo(map);
     const el = document.createElement('div'); el.className = 'km'; el.textContent = at_[i];
     return new maplibregl.Marker({element:el}).setLngLat(c).addTo(map);
   });
@@ -473,7 +534,8 @@ const boot = () => {
     line('r0','route',{'line-color':'#fff','line-width':9});
     line('r1','route',{'line-color':'#7a22cc','line-width':5});
     line('l1','live',{'line-color':'#7a22cc','line-width':5,'line-opacity':.65});
-    ready = true; paint();
+    map.addLayer({id:'words', type:'symbol', source:'route', layout:{'symbol-placement':'line','symbol-spacing':280,'text-field':say_(SWEET.path),'text-font':['Noto Sans Italic'],'text-size':14,'text-offset':[0,-1.1],'text-letter-spacing':.06}, paint:{'text-color':'#7a22cc','text-halo-color':'#fff','text-halo-width':2}});
+    ready = true; paint(); greet();
   });
   map.on('moveend', () => mem.set({view:{center:map.getCenter().toArray(), zoom:map.getZoom()}}));
   pen();
@@ -495,6 +557,7 @@ const pen = () => {
   const cancel = () => { if (s) { s = null; live = null; paint() } };
   box.addEventListener('pointerdown', e => {
     if (!e.isPrimary) return cancel();                // second finger: this is a map gesture, not a line
+    if (act) return;                                  // a tap during the heart only skips it
     if (!drawing || space || e.button || !ready) return;
     $('hits').hidden = true;
     const xy = point(e);
@@ -525,6 +588,94 @@ const pen = () => {
   applyMode();
 };
 
+/* ---------- hearts and jacaranda blossoms ---------- */
+const you = (() => { let n = SWEET.name; try { n = decodeURIComponent(location.hash.slice(1)).replace(/[-_+]/g,' ') || n } catch {} n = n.replace(/[^\p{L}\p{M} ’']/gu,'').trim().slice(0,24);
+  if (n) mem.set({you:n}); return n || saved.you || '' })();   // remembered on her phone, so the link works without the name later
+const say_ = t => t.replace('{,you}', you ? ', '+you : '').replace('{you}', you || 'you');
+let greeted_ = false;
+const greet = () => {
+  if (greeted_) return; greeted_ = true;
+  const h = new Date().getHours(), late = h >= 22 || h < 4, part_ = h < 4 ? 'night' : h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening';
+  const el = $('hello'), more = document.createElement('small');
+  el.textContent = late ? 'Hey'+(you ? ' '+you : ' you')+'.' : 'Good '+part_+(you ? ', '+you : '')+'.'; more.textContent = late ? SWEET.late : SWEET.ask; el.append(more);
+  el.hidden = false; setTimeout(() => { el.hidden = true }, 5300);
+};
+const pad2 = $('love'), ink = pad2.getContext('2d');
+let drops = [], act = null, looping = 0, sprites = null, before = 0;
+const blossom = (body, lip, throat) => {                                     // one jacaranda flower: a small bell with a frilled lip
+  const c = document.createElement('canvas'); c.width = c.height = 96; const g = c.getContext('2d'); g.translate(48,48); g.scale(2.6,2.6);
+  g.lineJoin = 'round'; g.beginPath(); g.moveTo(-2,-15); g.bezierCurveTo(-5,-8,-8,-3,-9,4);
+  g.bezierCurveTo(-14,5,-14,12,-8,11); g.bezierCurveTo(-7,16,-1,16,0,12); g.bezierCurveTo(1,16,7,16,8,11); g.bezierCurveTo(14,12,14,5,9,4);
+  g.bezierCurveTo(8,-3,5,-8,2,-15); g.closePath(); const f = g.createLinearGradient(0,-15,0,14); f.addColorStop(0,body); f.addColorStop(1,lip);
+  g.fillStyle = f; g.fill(); g.strokeStyle = '#7a22cc55'; g.lineWidth = .9; g.stroke();
+  g.beginPath(); g.ellipse(0,7,5.500,3.200,0,0,7); g.fillStyle = throat; g.fill(); return c;
+};
+const blossoms = (x, y, n, rain) => {
+  if (reduce) return;
+  sprites ||= [blossom('#5e17a6','#a565e6','#4a0f88'), blossom('#8c4ad6','#cfa8f5','#6d28b5'), blossom('#e9dcfb','#ffffff','#c9a6ee'), blossom('#ffffff','#ffffff','#dcc6f6')];
+  const W = pad2.clientWidth;
+  for (let i=0;i<n;i++) drops.push(rain
+    ? {x:Math.random()*W, y:-30-Math.random()*pad2.clientHeight*.7, vx:0, vy:95+Math.random()*75, g:0, life:9, size:(17+Math.random()*17)*(W > 700 ? 1 : .72), sway:14+Math.random()*26, s:Math.random()*6, a:Math.random()*6, spin:(Math.random()-.5)*2.4, k:i%4}
+    : {x, y, vx:(Math.random()-.5)*170, vy:-70-Math.random()*130, g:210, life:1.7, size:13+Math.random()*9, sway:0, s:0, a:Math.random()*6, spin:(Math.random()-.5)*6, k:i%4});
+  run();
+};
+const run = () => { if (!looping) { before = 0; looping = requestAnimationFrame(frame) } };
+const frame = now => {
+  const W = pad2.clientWidth, H = pad2.clientHeight, d = Math.min(2, devicePixelRatio||1), dt = before ? Math.min(.05,(now-before)/1000) : 0; before = now;
+  if (pad2.width !== Math.round(W*d) || pad2.height !== Math.round(H*d)) { pad2.width = Math.round(W*d); pad2.height = Math.round(H*d) }
+  ink.setTransform(d,0,0,d,0,0); ink.clearRect(0,0,W,H);
+  drops = drops.filter(o => {
+    o.life -= dt; o.vy += o.g*dt; o.y += o.vy*dt; o.x += o.vx*dt; o.s += dt*1.7; o.a += o.spin*dt;
+    ink.globalAlpha = Math.max(0, Math.min(1, o.life*2)); ink.save(); ink.translate(o.x+Math.sin(o.s)*o.sway, o.y); ink.rotate(Math.sin(o.a)*.9); ink.drawImage(sprites[o.k], -o.size*.8, -o.size*.8, o.size*1.6, o.size*1.6); ink.restore();
+    return o.life > 0 && o.y < H+40;
+  });
+  ink.globalAlpha = 1;
+  if (act && !act(now)) act = null;                                          // the heart is drawn last, so petals never cover the words
+  if (act || drops.length) looping = requestAnimationFrame(frame); else { looping = 0; ink.clearRect(0,0,W,H) }
+};
+const showLine = on => { if (!ready) return; $('map').classList.toggle('heart', !on); for (const l of ['r0','r1']) map.setPaintProperty(l,'line-opacity',on?1:0); map.setPaintProperty('words','text-opacity',on?1:0) };
+
+/* the finished route lifts off the map, becomes a heart with a line inside, and goes back to the streets */
+let heartJob = 0;
+const heart = async (p, line) => {
+  if (reduce || !ready || p.length < 2) return;
+  const id = ++heartJob; act = null; showLine(true); $('chat').classList.remove('away');
+  await Promise.all([document.fonts?.load('600 30px Caveat').catch(() => {}), sleep(900)]);
+  for (let i=0; i<40 && map.isMoving(); i++) await sleep(60);
+  if (id !== heartJob || last(whole())?.join() !== last(p).join()) return;
+  const N = 240, m = length(p), W = $('stage').clientWidth, H = $('stage').clientHeight, chat = $('chat').hidden ? null : $('chat'), wide = W > 700;
+  const from = [...along(p, Array.from({length:N}, (_,i) => m*i/N)), last(p)].map(c => { const q = map.project(c); return [q.x,q.y] });
+  const free = {w:wide && chat ? W-chat.offsetWidth-24 : W, t:wide ? 20 : 66, b:H-16};
+  const R = Math.max(70, Math.min(215, free.w*.43, (free.b-free.t)*.46)), cx = free.w/2, cy = (free.t+free.b)/2;
+  const ideal = Array.from({length:N}, (_,i) => { const t = i/N*2*Math.PI; return [cx+R*Math.sin(t)**3, cy-R/16*(13*Math.cos(t)-5*Math.cos(2*t)-2*Math.cos(3*t)-Math.cos(4*t)+2.5)] });
+  const mid = from.reduce((s,c) => [s[0]+c[0]/from.length, s[1]+c[1]/from.length],[0,0]); let to = null, least = Infinity;
+  for (const dir of [1,-1]) for (let k=0;k<N;k+=4) {                         // start the heart where the route is nearest, so it doesn't tangle
+    let e = 0; for (let i=0;i<N;i+=8) { const h = ideal[((k+dir*i)%N+N)%N]; e += (h[0]-cx-from[i][0]+mid[0])**2 + (h[1]-cy-from[i][1]+mid[1])**2 }
+    if (e < least) { least = e; to = Array.from({length:N+1}, (_,i) => ideal[((k+dir*i)%N+N)%N]) }
+  }
+  const px = Math.max(19, Math.min(36, R*.175)), ease = t => t<.5 ? 4*t*t*t : 1-(-2*t+2)**3/2, t0 = performance.now(), A = 1150, B = A+3300, C = B+1000;
+  ink.font = '600 '+px+'px Caveat, cursive';
+  const rows = ['']; for (const w of line.split(' ')) { const t = (last(rows)+' '+w).trim(); if (ink.measureText(t).width > R*1.32 && last(rows)) rows.push(w); else rows[rows.length-1] = t }
+  let petals = false, stop = 0;
+  const halt = () => { stop ||= performance.now() }; map.once('movestart', halt); $('stage').addEventListener('pointerdown', halt, {once:true});
+  showLine(false); if (!wide) $('chat').classList.add('away');             // on a phone the chat steps aside for a moment
+  act = now => {
+    const t = now-t0;
+    if (stop || id !== heartJob || t >= C) { map.off('movestart', halt); $('stage').removeEventListener('pointerdown', halt); if (id === heartJob) { showLine(true); $('chat').classList.remove('away') } return false }
+    const f = t < A ? ease(Math.max(0,t)/A) : t < B ? 1 : 1-ease((t-B)/(C-A-(B-A))), glow = Math.max(0, Math.min(1, (t-A*.8)/350, (B+120-t)/300));
+    const beat = t > A && t < B ? 1+.028*Math.max(0,Math.sin((t-A)/300*Math.PI*.72))**3 : 1;
+    if (!petals && t > A*.7) { petals = true; blossoms(0,0,W > 700 ? 54 : 32,true) }
+    ink.save(); ink.translate(cx,cy); ink.scale(beat,beat); ink.translate(-cx,-cy);
+    ink.beginPath(); from.forEach((c,i) => ink.lineTo(c[0]+(to[i][0]-c[0])*f, c[1]+(to[i][1]-c[1])*f));
+    ink.lineJoin = ink.lineCap = 'round';
+    if (glow) { ink.globalAlpha = glow*.93; ink.fillStyle = '#fff'; ink.fill(); ink.globalAlpha = 1 }
+    ink.strokeStyle = '#fff'; ink.lineWidth = 9; ink.stroke(); ink.strokeStyle = '#7a22cc'; ink.lineWidth = 5; ink.stroke();
+    if (glow) { ink.globalAlpha = glow; ink.fillStyle = '#7a22cc'; ink.textAlign = 'center'; ink.textBaseline = 'middle'; ink.font = '600 '+px+'px Caveat, cursive'; rows.forEach((w,i) => ink.fillText(w, cx, cy-R*.16+(i-(rows.length-1)/2)*px*1.02)) }
+    ink.restore(); ink.globalAlpha = 1; return true;
+  };
+  run();
+};
+
 /* ---------- buttons ---------- */
 $('draw').onclick = () => { drawing = true; applyMode() };
 $('move').onclick = () => { drawing = false; applyMode() };
@@ -532,8 +683,9 @@ const step = d => { if (at+d >= 0 && at+d < hist.length) { at += d; live = null;
 $('undo').onclick = () => step(-1);
 $('redo').onclick = () => step(1);
 $('clear').onclick = () => commit([]);
-$('back').onclick = () => add(whole().reverse().slice(1), {fixed:true});
-$('loop').onclick = () => { const p = whole(); if (dist(p[0],last(p)) > 1) add([p[0]], {tap:true}); else { say('This route already ends where it starts'); paint() } };
+const finishWith = async type => { const s = last(segs()); await s?.done; if (s && s === last(segs())) heart(whole(), say_(pick(SWEET[type]))) };
+$('back').onclick = () => { add(whole().reverse().slice(1), {fixed:true}); finishWith('back') };
+$('loop').onclick = () => { const p = whole(); if (dist(p[0],last(p)) > 1) { add([p[0]], {tap:true}); finishWith('loop') } else { say('This route already ends where it starts'); paint() } };
 $('snap').checked = saved.snap !== false;
 $('snap').onchange = () => mem.set({snap:$('snap').checked});
 $('gpx').onclick = () => {
@@ -652,7 +804,9 @@ const go = async () => {
     else if (r.tail) out.push('To reach the distance, it passes the finish, goes '+(r.tail/2000).toFixed(2)+' km further and comes back.');
     else if (type === 'loop' && r.again > goal*.1) out.push('About '+tidy(r.again/1000)+' km of it uses the same road twice.');
     if (r.gap > 100) out.push('The nearest path is '+(r.gap/1000).toFixed(2)+' km away, so the route begins there.');
+    const line = say_(pick(SWEET[r.plain ? 'back' : type])); heart(r.p, line);
     finish(out.join(' '), km(r.m)+' km '+shape, 'Another one', type === 'open' ? 'Loop instead' : 'Open instead', ...(want.here ? [] : ['Use my location']));
+    bubble('bot hand', line);
   } catch (e) {
     if (id !== job || e.message === 'stopped') return note.remove();
     finish(e.message === 'none' || /^No/.test(e.message) ? 'I can’t find walking paths near there. Move the map closer to a road or path, then try again.' : 'The path service is not answering right now. Check your internet connection, or try again in a minute.', '', 'Again');
@@ -664,6 +818,8 @@ const talk = said => {
   bubble('me', said); chips();
   const r = read(said), busy = !!$('chatlog').querySelector('.wait');
   if (busy) { job++; $('chatlog').querySelectorAll('.wait').forEach(p => p.remove()) }
+  const soft = !r.km && SWEET.chat.find(c => c[0].test(said.toLowerCase()));
+  if (soft) { bubble('bot hand', say_(soft[1])); return chips(...(/2 km/.test(soft[1]) ? ['2 km loop'] : ['3 km','5 km','10 km'])) }
   if (r.stop) return bubble('bot', 'Stopped.'), chips(...(want.km && want.type ? ['Again'] : []));
   if (!r.km && !r.type && !r.again && !r.here && !r.plain) { bubble('bot', 'I find walking routes by distance. Try “find me a 10 km loop” or “5 km open”.'); return chips('3 km','5 km','10 km') }
   if (r.here) want.here = true;
@@ -676,8 +832,9 @@ const talk = said => {
   go();
 };
 const openChat = on => {
+  $('hello').hidden = true;
   $('chat').hidden = !on; $('chatbtn').hidden = on; $('chatbtn').setAttribute('aria-expanded', on); paint();
-  if (on && !greeted) { greeted = true; bubble('bot', 'Tell me how far you want to go, like “find me a 10 km”. I’ll start from your start point, or the middle of the map if you haven’t set one.'); chips('3 km','5 km','10 km') }
+  if (on && !greeted) { greeted = true; bubble('bot', (you ? 'Hey '+you+'. ' : 'Hey you. ')+'Tell me how far you want to go, like “find me a 10 km”. I’ll start from your start point, or the middle of the map if you haven’t set one.'); chips('3 km','5 km','10 km') }
   if (!on) $('chatbtn').focus(); else if (!matchMedia('(pointer:coarse)').matches) $('asktext').focus();
 };
 $('chatbtn').onclick = () => openChat(true);
