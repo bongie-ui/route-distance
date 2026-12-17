@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@500;700;800&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css">
 <style>
-:root{color-scheme:light;--route:#d6127e;--ink:#1c2330;--soft:#5b6474;--line:#dfe2e8;--wash:#f3f4f7;--paper:#fff}
+:root{color-scheme:light;--route:#7a22cc;--ink:#1c2330;--soft:#5b6474;--line:#dfe2e8;--wash:#f3f4f7;--paper:#fff}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;margin:0}
 body{display:flex;flex-direction:column;background:var(--paper);color:var(--ink);font:500 16px/1.35 Overpass,"Segoe UI",system-ui,sans-serif;overflow:hidden}
@@ -471,8 +471,8 @@ const boot = () => {
     const line = (id,src,paint) => map.addLayer({id, type:'line', source:src, layout:{'line-join':'round','line-cap':'round'}, paint});
     for (const s of ['route','live']) map.addSource(s,{type:'geojson', data:fc([])});
     line('r0','route',{'line-color':'#fff','line-width':9});
-    line('r1','route',{'line-color':'#d6127e','line-width':5});
-    line('l1','live',{'line-color':'#d6127e','line-width':5,'line-opacity':.65});
+    line('r1','route',{'line-color':'#7a22cc','line-width':5});
+    line('l1','live',{'line-color':'#7a22cc','line-width':5,'line-opacity':.65});
     ready = true; paint();
   });
   map.on('moveend', () => mem.set({view:{center:map.getCenter().toArray(), zoom:map.getZoom()}}));
