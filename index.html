@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Route distance in km</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://tiles.openfreemap.org">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@500;700;800&display=swap">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css">
+<style>
+:root{color-scheme:light;--route:#d6127e;--ink:#1c2330;--soft:#5b6474;--line:#dfe2e8;--wash:#f3f4f7;--paper:#fff}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;background:var(--paper);color:var(--ink);font:500 16px/1.35 Overpass,"Segoe UI",system-ui,sans-serif;overflow:hidden}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid #1b6fe0;outline-offset:2px}
+[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#stage{position:relative;flex:1;min-height:0;background:#eceae4}
+#map{position:absolute;inset:0}
+/* the map must never scroll the page while a finger is drawing */
+#map canvas,#map .maplibregl-canvas-container{touch-action:none!important}
+#map.draw .maplibregl-canvas-container{cursor:crosshair}
+#find{position:absolute;z-index:3;top:12px;left:12px;width:min(340px,calc(100% - 80px))}
+#find form{display:flex;background:var(--paper);border-radius:8px;box-shadow:0 1px 5px #0003}
+#find input{flex:1;height:46px;border:0;background:none;padding:3px 4px 0 14px;border-radius:8px;font-size:16px}
+#find button[type=submit]{width:46px;height:46px;border:0;background:none;display:grid;place-items:center;border-radius:8px}
+#hits{list-style:none;margin:6px 0 0;padding:4px;background:var(--paper);border-radius:8px;box-shadow:0 2px 10px #0003;max-height:45vh;overflow:auto}
+#hits button{display:block;width:100%;text-align:left;border:0;background:none;padding:9px 10px 7px;border-radius:6px}
+#hits button:hover{background:var(--wash)}
+#hits small{display:block;color:var(--soft);font-size:14px}
+#hits p{margin:0;padding:10px;color:var(--soft)}
+#hint{position:absolute;z-index:2;left:50%;bottom:26px;transform:translateX(-50%);width:max-content;max-width:calc(100% - 32px);margin:0;padding:11px 16px 9px;background:var(--ink);color:#fff;border-radius:8px;text-align:center;pointer-events:none}
+#hint small{color:#c9cfda;font-size:15px}
+.touch{display:none}
+@media(pointer:coarse){.touch{display:inline}.mouse{display:none}}
+#stage .maplibregl-ctrl-group{border-radius:8px;box-shadow:0 1px 5px #0003}
+#stage .maplibregl-ctrl-group button{width:44px;height:44px}
+#stage .maplibregl-ctrl-top-right{top:2px;right:2px}
+#look{font:700 14px/1 Overpass,"Segoe UI",system-ui,sans-serif}
+#stage .maplibregl-ctrl-group #look{width:auto;min-width:44px;padding:3px 12px 0}
+.km{width:22px;height:22px;border-radius:50%;background:#fff;border:2px solid var(--route);color:var(--route);font:800 12px/20px Overpass,sans-serif;text-align:center;pointer-events:none}
+.start{width:16px;height:16px;border-radius:50%;background:#fff;border:5px solid var(--ink);pointer-events:none}
+.tag{background:var(--route);color:#fff;font:800 16px/1 Overpass,sans-serif;padding:8px 10px 5px;border-radius:6px;white-space:nowrap;pointer-events:none;box-shadow:0 1px 4px #0005}
+@media(max-width:600px){
+  #find{width:calc(100% - 118px)}
+  #hint{bottom:46px}
+  #stage .maplibregl-ctrl-scale{display:none}
+}
+#fail{position:absolute;inset:0;z-index:4;display:grid;place-content:center;text-align:center;padding:24px;background:#eceae4}
+</style>
+<main id="stage">
+  <div id="map" class="draw" aria-label="Map. Draw on it to measure a route."></div>
+  <div id="find">
+    <form id="search" role="search">
+      <input id="q" type="search" placeholder="Go to a place" aria-label="Go to a place" autocomplete="off">
+      <button type="submit" aria-label="Search"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="8.5" cy="8.5" r="5.5"/><path d="m13 13 4.5 4.5"/></svg></button>
+    </form>
+    <ul id="hits" hidden></ul>
+  </div>
+  <p id="hint">
+    <span class="mouse">Hold the mouse button and draw along a road or path<br><small>Scroll to zoom. Hold Space to drag the map.</small></span>
+    <span class="touch">Draw along a road or path with one finger<br><small>Use two fingers to move and zoom the map.</small></span>
+  </p>
+  <div id="fail" hidden><p><strong>The map could not load.</strong><br><span id="why">Check your internet connection, then reload the page.</span></p></div>
+</main>
+
+<style>
+#dock{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px;padding:0 16px 12px;position:relative;z-index:3;border-top:1px solid var(--line)}
+#sign{flex:1 1 320px;display:flex;align-items:center;gap:16px;padding-top:12px}
+/* distance sits on a trail fingerpost in the same colour as the line on the map */
+#plate{flex:none;margin:0;padding:13px 40px 5px 18px;background:var(--route);color:#fff;font-weight:800;font-size:46px;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap;clip-path:polygon(0 0,calc(100% - 26px) 0,100% 50%,calc(100% - 26px) 100%,0 100%)}
+#plate small{font-size:24px;font-weight:700;margin-left:4px}
+#note{margin:0;color:var(--soft);font-size:15px}
+#note b{display:block;color:var(--ink);font-size:16px;font-weight:700}
+#tools{display:flex;flex-wrap:wrap;gap:8px;padding-top:12px}
+#tools button,#tools label{height:44px;display:inline-flex;align-items:center;gap:8px;padding:3px 13px 0;border:1px solid var(--line);border-radius:8px;background:var(--paper);white-space:nowrap;font-size:15px}
+#tools svg{flex:none;margin-top:-3px}
+#tools button:hover:not(:disabled){background:var(--wash)}
+#tools button:disabled{color:#a3a9b5;cursor:default}
+#mode{display:flex;border-radius:8px;background:var(--wash);border:1px solid var(--line)}
+#tools #mode button{height:42px;border:0;background:none;border-radius:7px;font-weight:700}
+#tools #mode button[aria-pressed=true]{background:var(--ink);color:#fff}
+#tools .ico{padding:3px 12px 0}
+#tools label{cursor:pointer}
+#gpx{gap:4px!important}
+@media(max-width:860px){#tools .wide{display:none}#tools button,#tools label{padding-inline:9px}}
+#snap{appearance:none;margin:-3px 0 0;width:36px;height:20px;border-radius:10px;background:#b4bac6;position:relative;cursor:pointer}
+#snap::after{content:"";position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:#fff;transition:left .15s}
+#snap:checked{background:var(--route)}
+#snap:checked::after{left:19px}
+@media(max-width:600px){
+  #dock{padding:0 12px 10px;gap:2px}
+  #plate{font-size:40px;padding:12px 34px 4px 14px}
+  #sign{gap:12px;flex-basis:100%}
+  #note{font-size:14px}#note b{font-size:15px}
+  #tools{gap:6px;width:100%}
+  #tools button,#tools label{flex:1 1 auto;justify-content:center;gap:6px;padding-inline:8px;font-size:14px}
+  #mode{flex:1 1 auto}
+  #gpx{order:1}#tools label{order:2}#back{order:3}#loop{order:4}
+}
+</style>
+<footer id="dock">
+  <div id="sign">
+    <p id="plate"><span id="km">0.00</span><small>km</small></p>
+    <p id="note" aria-live="polite"><b id="time"></b><span id="msg">Your route distance</span></p>
+  </div>
+  <div id="tools">
+    <div id="mode" role="group" aria-label="What dragging does">
+      <button id="draw" aria-pressed="true">Draw</button>
+      <button id="move" aria-pressed="false">Move</button>
+    </div>
+    <button id="undo" class="ico" aria-label="Undo" title="Undo (Ctrl+Z)" disabled><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3 3 7l4 4M3.5 7H12a5 5 0 0 1 0 10H7"/></svg></button>
+    <button id="redo" class="ico" aria-label="Redo" title="Redo (Ctrl+Y)" disabled><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m13 3 4 4-4 4M16.5 7H8a5 5 0 0 0 0 10h5"/></svg></button>
+    <button id="clear" disabled>Clear</button>
+    <label for="snap"><input id="snap" type="checkbox" role="switch" checked>Follow paths</label>
+    <button id="back" disabled title="Come back along the same route">Out and back</button>
+    <button id="loop" disabled title="Join the end to the start">Loop</button>
+    <button id="gpx" disabled title="Download for a watch or phone app"><span class="wide">Save</span>GPX</button>
+  </div>
+</footer>
+
+<script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
+<script>
+{
+/* ---------- settings you may want to change ---------- */
+const START   = {center:[29.0145,-20.9365], zoom:14.2};                       // Gwanda
+const STYLE   = 'https://tiles.openfreemap.org/styles/liberty';              // free map, no key
+const ROUTER  = 'https://routing.openstreetmap.de/routed-foot';              // walking paths; routed-bike and routed-car also exist
+const IMAGERY = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
+const WALK    = 5;                                                           // km/h, for the time estimate
+
+const $ = id => document.getElementById(id);
+const mem = {
+  get(){ try { return JSON.parse(localStorage.getItem('route-km')) || {} } catch { return {} } },
+  set(o){ try { localStorage.setItem('route-km', JSON.stringify({...mem.get(), ...o})) } catch {} }
+};
+const saved = mem.get();
+
+/* ---------- geometry, all in metres ---------- */
+const RAD = Math.PI/180, last = a => a[a.length-1];
+const dist = (a,b) => {
+  const s = Math.sin((b[1]-a[1])*RAD/2)**2 + Math.cos(a[1]*RAD)*Math.cos(b[1]*RAD)*Math.sin((b[0]-a[0])*RAD/2)**2;
+  return 2*6371008.8*Math.asin(Math.sqrt(s));
+};
+const length = p => { let d = 0; for (let i=1;i<p.length;i++) d += dist(p[i-1],p[i]); return d };
+const toSegment = (p,a,b) => {                       // distance from p to the segment a-b
+  const kx = 111320*Math.cos(p[1]*RAD), ky = 110574;
+  const ax=(a[0]-p[0])*kx, ay=(a[1]-p[1])*ky, dx=(b[0]-a[0])*kx, dy=(b[1]-a[1])*ky, q=dx*dx+dy*dy;
+  const t = q ? Math.max(0, Math.min(1, -(ax*dx+ay*dy)/q)) : 0;
+  return Math.hypot(ax+t*dx, ay+t*dy);
+};
+const toLine = (p,line) => { let m = Infinity; for (let i=1;i<line.length;i++) m = Math.min(m, toSegment(p,line[i-1],line[i])); return m };
+const along = (p,marks) => {                         // points at the given distances along p
+  const out = []; let d = 0, k = 0;
+  for (let i=1;i<p.length && k<marks.length;i++) {
+    const s = dist(p[i-1],p[i]);
+    while (k<marks.length && marks[k] <= d+s) { const t = s ? (marks[k]-d)/s : 0; out.push([p[i-1][0]+(p[i][0]-p[i-1][0])*t, p[i-1][1]+(p[i][1]-p[i-1][1])*t]); k++ }
+    d += s;
+  }
+  return out;
+};
+/* Waypoints that land just up a side road make the router step in and straight back out.
+   Remove those stubs when they are shorter than max, so they don't inflate the distance. */
+const trimStubs = (src,max) => {
+  const p = src.filter((c,i) => !i || dist(c,src[i-1]) > .05);
+  const same = (a,b) => dist(a,b) < .5;
+  for (let i=1; i<p.length-1; i++) {
+    const a=p[i-1], t=p[i], b=p[i+1];
+    if (!same(a,b)) {
+      if (toSegment(a,t,b) < .5 && dist(a,t) < dist(t,b)) p.splice(i+1,0,a);
+      else if (toSegment(b,a,t) < .5 && dist(b,t) < dist(a,t)) { p.splice(i,0,b); i++ }
+      else continue;
+    }
+    let k = 1; while (i-k-1>=0 && i+k+1<p.length && same(p[i-k-1],p[i+k+1])) k++;
+    if (length(p.slice(i-k,i+1)) <= max) { p.splice(i-k+1, 2*k); i = Math.max(0, i-k-1) }
+  }
+  return p;
+};
+
+/* ---------- following paths ---------- */
+const ask = async path => {
+  const stop = new AbortController(), t = setTimeout(() => stop.abort(), 15000);
+  try {
+    const r = await (await fetch(ROUTER+path, {signal:stop.signal})).json();
+    if (r.code !== 'Ok') throw Error(r.code);
+    return r;
+  } finally { clearTimeout(t) }
+};
+const str = p => p.map(c => c[0].toFixed(6)+','+c[1].toFixed(6)).join(';');
+const route = async via => (await ask('/route/v1/foot/'+str(via)+'?overview=full&geometries=geojson&generate_hints=false')).routes[0].geometry.coordinates;
+
+const follow = async (way, tap, mpp) => {             // mpp = metres per screen pixel when it was drawn
+  const tol = Math.max(15, Math.min(90, mpp*16));     // how far off the road a finger may be
+  if (way.length === 1) {                             // a first tap only places the start
+    const w = (await ask('/nearest/v1/foot/'+str(way)+'?number=1&generate_hints=false')).waypoints[0];
+    if (w.distance > tol*2) throw Error('far');
+    return [w.location];
+  }
+  if (tap) return route([way[0], last(way)]);
+  const L = length(way);
+  const attempt = async n => {
+    const via = [way[0], ...along(way, Array.from({length:n-1}, (_,i) => L*(i+1)/n)), last(way)];
+    const p = trimStubs(await route(via), tol*1.5);
+    const check = along(way, Array.from({length:30}, (_,i) => L*(i+.5)/30));
+    const off = check.reduce((s,c) => s+toLine(c,p), 0)/check.length;
+    return {p, off, ratio: length(p)/L};
+  };
+  const n = Math.max(1, Math.min(22, Math.round(L/(mpp*38))));
+  const good = r => r.off < tol*.6 && r.ratio < 1.3;
+  let best = await attempt(n);
+  if (!good(best) && n > 3) {                         // too many points can drag it onto parallel roads
+    const b = await attempt(Math.ceil(n/2.5));
+    if (b.off + b.ratio*tol < best.off + best.ratio*tol) best = b;
+  }
+  if (best.off > tol*1.6 || (best.ratio > 2 && length(best.p)-L > 150)) throw Error('far');
+  return best.p;
+};
+
+/* ---------- route state: a list of drawn pieces, with undo ---------- */
+let hist = [[]], at = 0;
+const segs = () => hist[at];
+const whole = () => segs().flatMap((s,i) => i ? s.pts.slice(1) : s.pts);
+const commit = list => { hist = hist.slice(0,at+1); hist.push(list); at++; say(''); paint() };
+let text = '';
+const say = t => { text = t };
+
+const add = (raw, {tap=false, fixed=false, mpp=1}={}) => {
+  const prev = last(segs());
+  const seg = {raw, busy:true};
+  const way = () => prev ? [last(prev.pts), ...raw] : raw;
+  seg.pts = way();
+  seg.done = (async () => {
+    if (prev) await prev.done;                        // each piece starts where the last one really ended
+    let p = way();
+    if (!fixed && $('snap').checked) {
+      paint();
+      try { p = await follow(p, tap, mpp) }
+      catch (e) { say(e.message==='far' || /^No/.test(e.message) ? 'No mapped path there, so your line was kept as drawn' : 'Path service not reachable, so your line was kept as drawn') }
+      if (prev && dist(p[0], last(prev.pts)) > .05) p = [last(prev.pts), ...p];
+    }
+    seg.pts = p; seg.busy = false; paint();
+  })();
+  commit([...segs(), seg]);
+};
+
+/* ---------- the numbers ---------- */
+const km = m => (m/1000).toFixed(2);
+const clock = m => { const min = Math.round(m/1000/WALK*60); return min<1 ? 'Under 1 min' : min<60 ? min+' min' : Math.floor(min/60)+' h '+String(min%60).padStart(2,'0')+' min' };
+let map, ready = false, live = null, marks = [], tag, startDot;
+
+const fc = p => ({type:'Feature', properties:{}, geometry:{type:'LineString', coordinates:p.length>1 ? p : []}});
+const paint = () => {
+  const all = whole(), draw = live ? [...(all.length ? [last(all)] : []), ...live] : [], busy = segs().some(s => s.busy);
+  const m = length(all) + length(draw);
+  $('km').textContent = km(m);
+  document.title = m ? km(m)+' km route' : 'Route distance in km';
+  $('time').textContent = m ? clock(m)+' on foot' : '';
+  $('msg').textContent = busy ? 'Following the path…' : text || (m ? 'At '+WALK+' km/h. Keep drawing to add more.' : all.length ? 'Start placed. Draw or tap to go on.' : 'Your route distance');
+  $('hint').hidden = !!(all.length || live);
+  $('undo').disabled = !at; $('redo').disabled = at >= hist.length-1;
+  $('clear').disabled = !all.length;
+  $('back').disabled = $('loop').disabled = $('gpx').disabled = busy || all.length < 2;
+  if (!ready) return;
+  map.getSource('route').setData(fc(all));
+  map.getSource('live').setData(fc(draw));
+  const tip = last(draw.length ? draw : all), first = all[0] || draw[0];
+  if (first) startDot.setLngLat(first).addTo(map); else startDot.remove();
+  if (tip && m) { tag.getElement().textContent = km(m)+' km'; tag.setLngLat(tip).addTo(map) } else tag.remove();
+  if (live) return;
+  marks.forEach(x => x.remove());
+  const total = length(all)/1000, step = [1,2,5,10,20,50,100,200,500].find(s => total/s <= 24) || 1000;
+  const at_ = Array.from({length:Math.max(0, Math.floor((total-.08)/step))}, (_,i) => (i+1)*step);   // none right under the end label
+  marks = along(all, at_.map(k => k*1000)).map((c,i) => {
+    const el = document.createElement('div'); el.className = 'km'; el.textContent = at_[i];
+    return new maplibregl.Marker({element:el}).setLngLat(c).addTo(map);
+  });
+  if (!busy) mem.set({route:segs().map(s => s.pts)});
+};
+
+/* ---------- map ---------- */
+const fail = why => { if (why) $('why').textContent = why; $('fail').hidden = false };
+const boot = () => {
+  if (!window.maplibregl) return fail();
+  try {
+    map = new maplibregl.Map({container:'map', style:STYLE, ...START, ...(saved.view||{}), attributionControl:{compact:true}, dragRotate:false, pitchWithRotate:false, touchPitch:false, maxPitch:0});
+  } catch { return fail('This browser has WebGL turned off, and the map needs it.') }
+  map.touchZoomRotate.disableRotation(); map.keyboard.disableRotation();
+
+  let sat = !!saved.sat;
+  const look = {
+    onAdd(){ const d = document.createElement('div'); d.className = 'maplibregl-ctrl maplibregl-ctrl-group';
+      const b = document.createElement('button'); b.id = 'look'; b.type = 'button'; b.textContent = sat ? 'Map' : 'Satellite';
+      b.onclick = () => { sat = !sat; b.textContent = sat ? 'Map' : 'Satellite'; if (ready) map.setLayoutProperty('sat','visibility',sat?'visible':'none'); mem.set({sat}) };
+      d.append(b); return d },
+    onRemove(){}
+  };
+  map.addControl(look,'top-right');
+  map.addControl(new maplibregl.NavigationControl({showCompass:false}),'top-right');
+  const here = new maplibregl.GeolocateControl({positionOptions:{enableHighAccuracy:true}, fitBoundsOptions:{maxZoom:16}});
+  here.on('error', () => { say('Your location is not available in this browser'); paint() });
+  map.addControl(here,'top-right');
+  map.addControl(new maplibregl.ScaleControl({unit:'metric'}),'bottom-left');
+
+  const dot = document.createElement('div'); dot.className = 'start';
+  const lab = document.createElement('div'); lab.className = 'tag';
+  startDot = new maplibregl.Marker({element:dot});
+  tag = new maplibregl.Marker({element:lab, anchor:'bottom', offset:[0,-14]});
+
+  let loaded = false;
+  map.on('error', e => { if (!loaded && !map.isStyleLoaded()) { console.warn(e.error); if (!map.getStyle()?.layers?.length) fail() } });
+  map.on('style.load', () => {
+    loaded = true; $('fail').hidden = true;
+    const layers = map.getStyle().layers;             // photos go over the drawn map but under the names
+    const labels = layers[layers.findLastIndex(l => l.type !== 'symbol')+1]?.id;
+    map.addSource('sat',{type:'raster', tiles:[IMAGERY], tileSize:256, maxzoom:18, attribution:'Imagery &copy; Esri, Maxar, Earthstar Geographics'});
+    map.addLayer({id:'sat', type:'raster', source:'sat', layout:{visibility:sat?'visible':'none'}}, labels);
+    const line = (id,src,paint) => map.addLayer({id, type:'line', source:src, layout:{'line-join':'round','line-cap':'round'}, paint});
+    for (const s of ['route','live']) map.addSource(s,{type:'geojson', data:fc([])});
+    line('r0','route',{'line-color':'#fff','line-width':9});
+    line('r1','route',{'line-color':'#d6127e','line-width':5});
+    line('l1','live',{'line-color':'#d6127e','line-width':5,'line-opacity':.65});
+    ready = true; paint();
+  });
+  map.on('moveend', () => mem.set({view:{center:map.getCenter().toArray(), zoom:map.getZoom()}}));
+  pen();
+};
+
+/* ---------- drawing with a finger or the mouse ---------- */
+let drawing = true, space = false;
+const applyMode = () => {
+  const on = drawing && !space;
+  $('draw').setAttribute('aria-pressed', on); $('move').setAttribute('aria-pressed', !on);
+  $('map').classList.toggle('draw', on);
+  if (!map) return;
+  for (const h of ['dragPan','boxZoom','doubleClickZoom']) map[h][on ? 'disable' : 'enable']();
+};
+const pen = () => {
+  const box = map.getCanvasContainer();
+  let s = null, queued = false;
+  const point = e => { const r = box.getBoundingClientRect(); return [e.clientX-r.left, e.clientY-r.top] };
+  const cancel = () => { if (s) { s = null; live = null; paint() } };
+  box.addEventListener('pointerdown', e => {
+    if (!e.isPrimary) return cancel();                // second finger: this is a map gesture, not a line
+    if (!drawing || space || e.button || !ready) return;
+    $('hits').hidden = true;
+    const xy = point(e);
+    s = {id:e.pointerId, from:xy, xy, moved:false, raw:[map.unproject(xy).toArray()]};
+    box.setPointerCapture(e.pointerId);
+  });
+  box.addEventListener('pointermove', e => {
+    if (!s || e.pointerId !== s.id) return;
+    const xy = point(e);
+    if (!s.moved && Math.hypot(xy[0]-s.from[0], xy[1]-s.from[1]) < 8) return;
+    if (Math.hypot(xy[0]-s.xy[0], xy[1]-s.xy[1]) < 3) return;
+    s.moved = true; s.xy = xy; s.raw.push(map.unproject(xy).toArray()); live = s.raw;
+    if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; paint() }) }
+  });
+  box.addEventListener('pointerup', e => {
+    if (!s || e.pointerId !== s.id) return;
+    const {raw, moved, from} = s; s = null; live = null;
+    const mpp = dist(map.unproject(from).toArray(), map.unproject([from[0]+100, from[1]]).toArray())/100;
+    add(raw, {tap:!moved, mpp});
+  });
+  box.addEventListener('pointercancel', cancel);
+
+  /* while drawing, two fingers still pan and zoom */
+  const area = map.getContainer();
+  area.addEventListener('touchstart', e => { if (drawing && e.touches.length > 1) { cancel(); map.dragPan.enable() } }, {capture:true, passive:true});
+  const lift = e => { if (drawing && !e.touches.length) setTimeout(applyMode) };
+  area.addEventListener('touchend', lift, {passive:true}); area.addEventListener('touchcancel', lift, {passive:true});
+  applyMode();
+};
+
+/* ---------- buttons ---------- */
+$('draw').onclick = () => { drawing = true; applyMode() };
+$('move').onclick = () => { drawing = false; applyMode() };
+const step = d => { if (at+d >= 0 && at+d < hist.length) { at += d; live = null; say(''); paint() } };
+$('undo').onclick = () => step(-1);
+$('redo').onclick = () => step(1);
+$('clear').onclick = () => commit([]);
+$('back').onclick = () => add(whole().reverse().slice(1), {fixed:true});
+$('loop').onclick = () => { const p = whole(); if (dist(p[0],last(p)) > 1) add([p[0]], {tap:true}); else { say('This route already ends where it starts'); paint() } };
+$('snap').checked = saved.snap !== false;
+$('snap').onchange = () => mem.set({snap:$('snap').checked});
+$('gpx').onclick = () => {
+  const p = whole(), name = 'Route '+km(length(p))+' km';
+  const xml = '<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Route distance in km" xmlns="http://www.topografix.com/GPX/1/1">\n<trk><name>'+name+'</name><trkseg>\n'+
+    p.map(c => '<trkpt lat="'+c[1].toFixed(6)+'" lon="'+c[0].toFixed(6)+'"/>').join('\n')+'\n</trkseg></trk>\n</gpx>\n';
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([xml],{type:'application/gpx+xml'})); a.download = name.toLowerCase().replace(/ /g,'-')+'.gpx'; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+};
+const typing = e => /INPUT/.test(e.target.tagName) && e.target.type !== 'checkbox';
+addEventListener('keydown', e => {
+  if (typing(e)) return;
+  const k = e.key.toLowerCase();
+  if ((e.ctrlKey||e.metaKey) && (k==='z' || k==='y')) { e.preventDefault(); step(k==='y' || e.shiftKey ? 1 : -1) }
+  if (e.code==='Space' && e.target.tagName!=='BUTTON' && e.target.tagName!=='INPUT') { e.preventDefault(); if (!space) { space = true; applyMode() } }
+});
+addEventListener('keyup', e => { if (e.code==='Space' && space) { space = false; applyMode() } });
+addEventListener('blur', () => { if (space) { space = false; applyMode() } });
+
+/* ---------- place search: streets and places from Photon, towns from Open-Meteo ---------- */
+const get = async (url,ms) => { const c = new AbortController(), t = setTimeout(() => c.abort(), ms); try { return await (await fetch(url,{signal:c.signal})).json() } finally { clearTimeout(t) } };
+const list = (items,note) => {
+  $('hits').replaceChildren(...items.map(h => {
+    const li = document.createElement('li'), b = document.createElement('button'), s = document.createElement('small');
+    b.type = 'button'; b.textContent = h.name; s.textContent = h.where; b.append(s);
+    b.onclick = () => { $('hits').hidden = true; map?.flyTo({center:h.at, zoom:h.zoom, duration:1200}) };
+    li.append(b); return li;
+  }));
+  if (note) { const p = document.createElement('p'); p.textContent = note; $('hits').append(p) }
+  $('hits').hidden = false;
+};
+$('search').onsubmit = async e => {
+  e.preventDefault();
+  const q = $('q').value.trim(); if (!q) return;
+  list([], 'Searching…');
+  const c = map ? map.getCenter() : {lng:START.center[0], lat:START.center[1]}, uq = encodeURIComponent(q);
+  const [a,b] = await Promise.allSettled([
+    get('https://photon.komoot.io/api/?limit=5&q='+uq+'&lat='+c.lat.toFixed(2)+'&lon='+c.lng.toFixed(2), 6000),
+    get('https://geocoding-api.open-meteo.com/v1/search?count=5&name='+uq, 6000)
+  ]);
+  if ($('q').value.trim() !== q) return;
+  const join = x => [...new Set(x.filter(Boolean))].join(', ');
+  const A = (a.value?.features||[]).map(f => { const p = f.properties; return {name:p.name||join([p.street,p.housenumber])||q, where:join([p.street,p.city,p.state,p.country]), at:f.geometry.coordinates, zoom:/city|town|state|county/.test(p.type||'') ? 13.5 : 16} });
+  const B = (b.value?.results||[]).map(r => ({name:r.name, where:join([r.admin2,r.admin1,r.country]), at:[r.longitude,r.latitude], zoom:14}));
+  const hits = A.length ? A : B;
+  list(hits, hits.length ? '' : a.status==='rejected' && b.status==='rejected' ? 'Search is not reachable right now.' : 'Nothing found for “'+q+'”.');
+};
+$('q').addEventListener('input', () => { $('hits').hidden = true });
+addEventListener('keydown', e => { if (e.key==='Escape') $('hits').hidden = true });
+
+/* ---------- pick up the last route ---------- */
+if (Array.isArray(saved.route) && saved.route.length) hist = [saved.route.filter(p => Array.isArray(p) && p.length).map(pts => ({pts, raw:pts, busy:false, done:Promise.resolve()}))];
+paint();
+boot();
+}
+</script>
+</body>
+</html>
