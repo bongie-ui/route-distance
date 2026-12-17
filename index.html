@@ -47,10 +47,32 @@ button{cursor:pointer}
 #stage .maplibregl-ctrl-group #look{width:auto;min-width:44px;padding:3px 12px 0}
 .km{width:22px;height:22px;border-radius:50%;background:#fff;border:2px solid var(--route);color:var(--route);font:800 12px/20px Overpass,sans-serif;text-align:center;pointer-events:none}
 .start{width:16px;height:16px;border-radius:50%;background:#fff;border:5px solid var(--ink);pointer-events:none}
-.tag{background:var(--route);color:#fff;font:800 16px/1 Overpass,sans-serif;padding:8px 10px 5px;border-radius:6px;white-space:nowrap;pointer-events:none;box-shadow:0 1px 4px #0005}
+.tag{z-index:2;background:var(--route);color:#fff;font:800 16px/1 Overpass,sans-serif;padding:8px 10px 5px;border-radius:6px;white-space:nowrap;pointer-events:none;box-shadow:0 1px 4px #0005}
+#chatbtn{position:absolute;z-index:3;right:12px;bottom:46px;width:56px;height:56px;border:0;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;box-shadow:0 2px 8px #0005}
+#chatbtn:hover{background:#2c3647}
+#chat{position:absolute;z-index:5;right:12px;bottom:12px;width:350px;max-width:calc(100% - 24px);height:clamp(min(330px,100% - 24px),100% - 236px,460px);display:flex;flex-direction:column;background:var(--paper);border-radius:12px;box-shadow:0 4px 22px #0005}
+#chat header{display:flex;align-items:center;justify-content:space-between;padding:6px 6px 6px 16px;border-bottom:1px solid var(--line)}
+#chat h2{margin:0;padding-top:3px;font-size:17px;font-weight:800}
+#chatclose{width:44px;height:44px;border:0;background:none;border-radius:8px;display:grid;place-items:center}
+#chatclose:hover{background:var(--wash)}
+#chatlog{flex:1;min-height:0;overflow-y:auto;padding:14px 14px 6px;display:flex;flex-direction:column;gap:8px}
+#chatlog p{margin:0;max-width:88%;padding:9px 12px 7px;border-radius:12px;font-size:15px;line-height:1.4;overflow-wrap:anywhere}
+#chatlog .bot{align-self:flex-start;background:var(--wash);border-bottom-left-radius:3px}
+#chatlog .me{align-self:flex-end;background:var(--ink);color:#fff;border-bottom-right-radius:3px}
+#chatlog b{display:block;font-size:20px;font-weight:800;color:var(--route)}
+#chatlog .wait{color:var(--soft)}
+#chips{display:flex;flex-wrap:wrap;gap:6px;padding:6px 14px 10px}
+#chips:empty{display:none}
+#chips button{min-height:40px;padding:3px 14px 0;border:1.5px solid var(--ink);border-radius:20px;background:var(--paper);font-size:15px;font-weight:700}
+#chips button:hover{background:var(--wash)}
+#askform{display:flex;gap:8px;padding:10px;border-top:1px solid var(--line)}
+#asktext{flex:1;height:44px;padding:3px 12px 0;border:1px solid #b4bac6;border-radius:8px;background:var(--paper);font-size:16px}
+#askform button{height:44px;padding:3px 16px 0;border:0;border-radius:8px;background:var(--ink);color:#fff;font-weight:700}
 @media(max-width:600px){
+  #chat{right:8px;left:8px;bottom:8px;width:auto;max-width:none;height:min(330px,calc(100% - 16px))}
+  #chat header{padding-block:2px}#chatlog{padding-top:10px}#askform{padding:8px}#chips{padding-bottom:8px}
   #find{width:calc(100% - 118px)}
-  #hint{bottom:46px}
+  #hint{bottom:112px}
   #stage .maplibregl-ctrl-scale{display:none}
 }
 #fail{position:absolute;inset:0;z-index:4;display:grid;place-content:center;text-align:center;padding:24px;background:#eceae4}
@@ -65,9 +87,16 @@ button{cursor:pointer}
     <ul id="hits" hidden></ul>
   </div>
   <p id="hint">
-    <span class="mouse">Hold the mouse button and draw along a road or path<br><small>Scroll to zoom. Hold Space to drag the map.</small></span>
-    <span class="touch">Draw along a road or path with one finger<br><small>Use two fingers to move and zoom the map.</small></span>
+    <span class="mouse">Hold the mouse button and draw along a road or path<br><small>Scroll to zoom. Hold Space to drag the map.<br>Or use the chat button to ask for a distance.</small></span>
+    <span class="touch">Draw along a road or path with one finger<br><small>Use two fingers to move and zoom the map.<br>Or tap the chat button to ask for a distance.</small></span>
   </p>
+  <button id="chatbtn" aria-label="Ask for a route by distance" title="Ask for a route by distance" aria-expanded="false" aria-controls="chat"><svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 4c5.5 0 9.5 3.5 9.5 8s-4 8-9.5 8c-1.1 0-2.2-.15-3.2-.43L5 22l.9-4.3C4.4 16.2 3.5 14.2 3.5 12c0-4.5 4-8 9.5-8Z"/><path d="M9 12h.01M13 12h.01M17 12h.01"/></svg></button>
+  <section id="chat" hidden aria-label="Ask for a route by distance">
+    <header><h2>Find me a route</h2><button id="chatclose" aria-label="Close chat"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m4 4 10 10M14 4 4 14"/></svg></button></header>
+    <div id="chatlog" role="log" aria-live="polite" tabindex="0" aria-label="Conversation"></div>
+    <div id="chips"></div>
+    <form id="askform"><input id="asktext" placeholder="Find me a 10 km" aria-label="Your message" autocomplete="off" enterkeyhint="send"><button type="submit">Send</button></form>
+  </section>
   <div id="fail" hidden><p><strong>The map could not load.</strong><br><span id="why">Check your internet connection, then reload the page.</span></p></div>
 </main>
 
@@ -185,8 +214,12 @@ const trimStubs = (src,max) => {
 };
 
 /* ---------- following paths ---------- */
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let slot = 0;                                         // the free server asks for no more than one request a second
 const ask = async path => {
-  const stop = new AbortController(), t = setTimeout(() => stop.abort(), 15000);
+  const wait = slot - Date.now(); slot = Math.max(slot, Date.now()) + 1000;
+  if (wait > 0) await sleep(wait);
+  const stop = new AbortController(), t = setTimeout(() => stop.abort(), 25000);
   try {
     const r = await (await fetch(ROUTER+path, {signal:stop.signal})).json();
     if (r.code !== 'Ok') throw Error(r.code);
@@ -250,6 +283,120 @@ const add = (raw, {tap=false, fixed=false, mpp=1}={}) => {
   commit([...segs(), seg]);
 };
 
+/* ---------- finding a route of a given length ----------
+   1. Lay a few circles through the start and let the router turn them into loops on real paths.
+   2. Take the best one, try small detours on each of its sections, and keep the mix of detours
+      whose real length adds up to what was asked. */
+const CLOSE = 50;                                                            // metres a found route may be off: 0.05 km
+const shift = (c, m, a) => [c[0] + m*Math.cos(a)/(111320*Math.cos(c[1]*RAD)), c[1] + m*Math.sin(a)/110574];
+const twice = p => {                                                         // metres walked again on, or right beside, an earlier stretch
+  const kx = 111320*Math.cos(p[0][1]*RAD), every = 20, near = 22, seen = new Map; let n = 0, again = 0, next = 0, d = 0;
+  for (let i=1;i<p.length;i++) {
+    const s = dist(p[i-1],p[i]);
+    for (; next <= d+s; next += every, n++) {
+      const t = s ? (next-d)/s : 0, x = (p[i-1][0]+(p[i][0]-p[i-1][0])*t - p[0][0])*kx, y = (p[i-1][1]+(p[i][1]-p[i-1][1])*t - p[0][1])*110574;
+      const cx = Math.floor(x/near), cy = Math.floor(y/near); let hit = false;
+      for (let u=cx-1; u<=cx+1 && !hit; u++) for (let v=cy-1; v<=cy+1; v++) { const o = seen.get(u*1e5+v); if (o && n-o[2] > 7 && Math.hypot(o[0]-x,o[1]-y) < near) { hit = true; break } }
+      if (hit) again++;
+      if (!seen.has(cx*1e5+cy)) seen.set(cx*1e5+cy, [x,y,n]);
+    }
+    d += s;
+  }
+  return again*every;
+};
+const part = (p, from, to) => {                                              // the stretch of p between two distances
+  const out = []; let d = 0;
+  for (let i=1;i<p.length;i++) {
+    const s = dist(p[i-1],p[i]), at = x => { const t = s ? (x-d)/s : 0; return [p[i-1][0]+(p[i][0]-p[i-1][0])*t, p[i-1][1]+(p[i][1]-p[i-1][1])*t] };
+    if (!out.length && d+s >= from) out.push(at(Math.max(from,d)));
+    if (out.length) { if (d+s >= to) { out.push(at(to)); return out } out.push(p[i]) }
+    d += s;
+  }
+  return out;
+};
+const legs = async via => {                                                  // one request, one line per pair of points
+  const r = await ask('/route/v1/foot/'+str(via)+'?overview=full&geometries=geojson&generate_hints=false');
+  const g = r.routes[0].geometry.coordinates, out = []; let k = 0;
+  for (const w of r.waypoints.slice(1)) { let e = k; while (e < g.length-1 && dist(g[e],w.location) > .3) e++; out.push(g.slice(k,e+1)); k = e }
+  return {out, gap:r.waypoints[0].distance};
+};
+const measure = line => { const p = trimStubs(line, Infinity), m = length(p); return {p, m, again:twice(p)} };
+
+const findLoop = async (start, want, turn, tell=()=>{}) => {
+  const off = r => Math.abs(r.m-want);
+  /* a loop that is a little short can be made exact by going past the finish and coming back: cost that, against repeated paths */
+  const rate = r => r.again/want + (off(r) <= CLOSE*.8 ? 0 : r.m < want ? .15 + (want-r.m)/want : 9);
+  let gap = 0, seen = [];
+  const loops = async shapes => {                                            // each shape is a circle: direction a, radius r
+    const via = shapes.flatMap(({a,r}) => { const c = shift(start,r,a); return [start, ...[.25,.5,.75].map(q => shift(c, r, a+Math.PI+q*2*Math.PI))] });
+    const L = await legs([...via, start]); gap = L.gap;
+    return shapes.map((s,i) => ({...s, ...measure(L.out.slice(i*4,i*4+4).flat())})).filter(r => r.m > want*.15 && r.p.length > 4);
+  };
+  tell('Looking at loops near the start…');
+  const r0 = want/(2*Math.PI*1.35), six = [0,1,2,3,4,5];
+  seen = await loops(six.map(i => ({a:turn+i*Math.PI/3, r:r0})));
+  if (!seen.length) seen = await loops(six.map(i => ({a:turn+i*Math.PI/3, r:r0/2})));
+  if (!seen.length) throw Error('none');
+  const shape = r => r.again/r.m + Math.max(0, Math.abs(Math.log(r.m/want))-.5);
+  const top = [...seen].sort((a,b) => shape(a)-shape(b)).slice(0,3);
+  if (!seen.some(r => rate(r) < .08)) seen.push(...await loops(top.flatMap(t => [.97,.86].map(f => ({a:t.a, r:t.r*want*f/t.m})))));
+  let best = [...seen].sort((a,b) => rate(a)-rate(b))[0];
+
+  for (let round=0; round<3 && rate(best) > (round ? .12 : .09); round++) {
+    tell('Adjusting it to '+(+(want/1000).toFixed(2))+' km…');
+    const base = [...seen].filter(r => !r.used && r.m < want && r.m > want*.4).sort((a,b) => (a.again-a.m*.6)-(b.again-b.m*.6))[0];
+    if (!base) break;
+    base.used = true;
+    const n = 8, cutAt = i => base.m*i/n, short = Math.max(0, want-base.m);
+    const own = Array.from({length:n}, (_,i) => part(base.p, cutAt(i), cutAt(i+1)));
+    const ends = own.map(s => s[0]);
+    const aside = i => {                                                     // a point off to one side of section i
+      const a = own[i][0], b = last(own[i]), mid = [(a[0]+b[0])/2,(a[1]+b[1])/2];
+      const dir = Math.atan2((b[1]-a[1])*110574, (b[0]-a[0])*111320*Math.cos(a[1]*RAD)) + (Math.random()<.5 ? 1 : -1)*Math.PI/2;
+      return shift(mid, 50 + Math.min(want*.12, short*.5)*Math.random() + want*.015*Math.random(), dir);
+    };
+    const ring = () => ends.flatMap((e,i) => [e, aside(i)]);
+    const L = (await legs([...ring(), ...ring(), start])).out;
+    const choice = own.map((s,i) => [s, [...L[2*i],...L[2*i+1]], [...L[2*(n+i)],...L[2*(n+i)+1]]].map(p => { const q = trimStubs(p, Infinity); return {p:q, m:length(q)} }));
+    let mixes = [{m:0, take:[]}];
+    for (const c of choice) mixes = mixes.flatMap(x => c.map(o => ({m:x.m+o.m, take:[...x.take,o.p]})));
+    mixes.sort((a,b) => Math.abs(a.m-want)-Math.abs(b.m-want));
+    for (const x of mixes.slice(0,150)) { const r = measure(x.take.flat()); if (r.p.length > 4) { seen.push(r); if (rate(r) < rate(best)) best = r } }
+  }
+  if (best.m > want*1.5) throw Error('none');
+  const tail = off(best) > CLOSE*.8 && best.m < want ? want-best.m : 0;
+  if (tail) { const t = part(best.p, 0, Math.min(tail/2, best.m)); best = {...best, p:[...best.p, ...t.slice(1), ...t.reverse().slice(1)]}; best.m = length(best.p); best.again += tail }
+  return {...best, off:off(best), tail, gap};
+};
+
+const findOpen = async (start, want, turn) => {                              // walk towards a far point and stop exactly on the distance
+  let far = null, gap = 0;
+  for (const k of [.95, 1.5]) {
+    const via = Array.from({length:8}, (_,i) => shift(start, want*k, turn+i*Math.PI/4));
+    const L = await legs([start, ...via.flatMap(v => [v, start])]); gap = L.gap;
+    const ways = L.out.filter((_,i) => i%2 === 0).map(p => ({p, m:length(p)}));
+    const ok = ways.filter(w => w.m >= want);
+    if (ok.length) { const p = part(ok[0].p, 0, want), m = length(p); return {p, m, off:Math.abs(m-want), again:0, gap} }
+    for (const w of ways) if (!far || w.m > far.m) far = w;
+  }
+  if (far.m < 50) throw Error('none');
+  return {...far, off:Math.abs(far.m-want), again:0, gap};
+};
+const findThere = async (start, want, turn) => {                             // out and back, for places with no round way
+  const o = await findOpen(start, want/2, turn), p = [...o.p, ...[...o.p].reverse().slice(1)], m = length(p);
+  return {p, m, off:Math.abs(m-want), again:m/2, gap:o.gap};
+};
+const find = async (type, start, want, tell) => {
+  const turn = Math.random()*2*Math.PI;
+  if (type === 'open') return findOpen(start, want, turn);
+  if (type === 'back') return findThere(start, want, turn);
+  let loop = null;
+  try { loop = await findLoop(start, want, turn, tell) } catch (e) { if (e.message !== 'none') throw e }
+  if (loop && loop.off <= CLOSE && loop.again < want*.45) return loop;
+  const there = await findThere(start, want, turn);                          // few roads here: out and back still ends at the start
+  return loop && loop.off <= there.off && loop.again < want*.6 ? loop : {...there, plain:true};
+};
+
 /* ---------- the numbers ---------- */
 const km = m => (m/1000).toFixed(2);
 const clock = m => { const min = Math.round(m/1000/WALK*60); return min<1 ? 'Under 1 min' : min<60 ? min+' min' : Math.floor(min/60)+' h '+String(min%60).padStart(2,'0')+' min' };
@@ -262,8 +409,8 @@ const paint = () => {
   $('km').textContent = km(m);
   document.title = m ? km(m)+' km route' : 'Route distance in km';
   $('time').textContent = m ? clock(m)+' on foot' : '';
-  $('msg').textContent = busy ? 'Following the path…' : text || (m ? 'At '+WALK+' km/h. Keep drawing to add more.' : all.length ? 'Start placed. Draw or tap to go on.' : 'Your route distance');
-  $('hint').hidden = !!(all.length || live);
+  $('msg').textContent = busy ? 'Following the path…' : text || (m ? 'Walking at '+WALK+' km/h' : all.length ? 'Start placed. Draw or tap to go on.' : 'Your route distance');
+  $('hint').hidden = !!(all.length || live || !$('chat').hidden);
   $('undo').disabled = !at; $('redo').disabled = at >= hist.length-1;
   $('clear').disabled = !all.length;
   $('back').disabled = $('loop').disabled = $('gpx').disabled = busy || all.length < 2;
@@ -436,6 +583,107 @@ $('search').onsubmit = async e => {
 };
 $('q').addEventListener('input', () => { $('hits').hidden = true });
 addEventListener('keydown', e => { if (e.key==='Escape') $('hits').hidden = true });
+
+/* ---------- chat: "find me a 10 km" → loop or open → route ----------
+   It understands distances and route shapes by matching words, so it needs no AI service or key. */
+const words = {one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,twelve:12,fifteen:15,twenty:20,thirty:30};
+const read = said => {
+  let t = said.toLowerCase().replace(/(\d),(\d{3})(?!\d)/g,'$1$2').replace(/(\d),(\d)/g,'$1.$2');
+  t = t.replace(new RegExp('\\b('+Object.keys(words).join('|')+')(?=[ -]*(k|km|kms|kilomet\\w*|mi|miles?)\\b)','g'), w => words[w]);
+  const n = t.match(/(\d+(?:\.\d+)?)\s*-?\s*(kilomet\w*|kms?|k|miles?|mi|met(?:er|re)s?|m)?(?![a-z])/), u = n?.[2] || 'km';
+  const mile = /^mi/.test(u), km = /half[ -]marathon/.test(t) ? 21.1 : /marathon/.test(t) ? 42.2 : n ? n[1] * (mile ? 1.609344 : /^m/.test(u) ? .001 : 1) : 0;
+  const type = /\bout\s*(and|&|n)\s*back\b|\bthere and back\b/.test(t) ? 'back'
+    : /\b(open|one[ -]?way|straight|point to point|a to b|no loop|not a loop)\b/.test(t) ? 'open'
+    : /\b(loops?|looped|round|circle|circular|circuit|closed)\b|\b(back|end|finish)\w* (to|at|on|where)( the| my| i)? start/.test(t) ? 'loop' : '';
+  return {km:+km.toFixed(3), mile, type, keep:/\b(make it|instead|change)\b/.test(t), plain:/\b(routes?|walks?|runs?|jog|hike|find|path|way|km)\b/.test(t), again:/\b(another|again|different|retry|next|go|yes)\b/.test(t),
+    stop:/^\s*(stop|cancel)\b/.test(t), here:/\b(my (current )?(location|position|place)|where i am|near me)\b/.test(t)};
+};
+const want = {km:0, type:'', here:false};
+const tidy = k => String(+k.toFixed(2));
+let job = 0, greeted = false;
+const bubble = (who, body, big) => {
+  const p = document.createElement('p'); p.className = who;
+  if (big) { const b = document.createElement('b'); b.textContent = big; p.append(b) }
+  p.append(body); $('chatlog').append(p); $('chatlog').scrollTop = 1e6; return p;
+};
+const chips = (...labels) => {
+  $('chips').replaceChildren(...labels.map(l => { const b = document.createElement('button'); b.type = 'button'; b.textContent = l; b.onclick = () => talk(l); return b }));
+  $('chatlog').scrollTop = 1e6;
+};
+const locate = () => new Promise((ok,no) => navigator.geolocation ? navigator.geolocation.getCurrentPosition(p => ok([p.coords.longitude,p.coords.latitude]), no, {enableHighAccuracy:true, timeout:12000, maximumAge:60000}) : no());
+
+const place = p => {
+  const done = Promise.resolve(); commit([{pts:p, raw:p, busy:false, done}]);
+  if (!ready) return;
+  const box = p.reduce((b,c) => b.extend(c), new maplibregl.LngLatBounds(p[0],p[0])), W = $('stage').clientWidth, H = $('stage').clientHeight;
+  const c = $('chat').hidden ? {w:0,h:0} : {w:$('chat').offsetWidth, h:$('chat').offsetHeight}, wide = W > 700;
+  const pad = wide ? {top:80, bottom:50, left:40, right:c.w+50} : {top:Math.min(100, Math.max(20, H-c.h-130)), bottom:c.h+24, left:24, right:60};
+  map.fitBounds(box, {padding:pad, maxZoom:16.5, duration:800});
+};
+
+const go = async () => {
+  const id = ++job, {km:ask_, type} = want, goal = ask_*1000;
+  const note = bubble('bot wait', 'Looking for paths…'); chips('Stop');
+  const tell = t => { if (id !== job) throw Error('stopped'); note.textContent = t };
+  const finish = (body, big, ...next) => { note.remove(); bubble('bot', body, big); chips(...next) };
+  try {
+    if (!ready) return finish('The map is still loading. Ask me again in a moment.', '', 'Again');
+    const all = whole(); let start, name = 'the middle of the map';
+    if (want.here) {
+      tell('Getting your location…');
+      try { start = await locate(); name = 'your location' }
+      catch { want.here = false; bubble('bot', 'I can’t see your location in this browser, so I’ll use the map instead.') }
+    }
+    if (!start && all.length && map.getBounds().contains(all[0])) { start = all[0]; name = 'your start point' }
+    if (!start) {
+      if (map.getZoom() < 11) return finish('First zoom the map in to where you want to start, or search for the place. Then tap Go.', '', 'Go', 'Use my location');
+      start = map.getCenter().toArray();
+    }
+    tell('Looking for paths near '+name+'…');
+    const r = await find(type, start, goal, tell);
+    if (id !== job) return;
+    place(r.p);
+    const gap = r.m-goal, near = Math.round(r.off) <= CLOSE, far = Math.abs(+km(r.m) - ask_).toFixed(2), asked = tidy(ask_)+' km';
+    const shape = type === 'open' ? 'open route' : r.plain || type === 'back' ? 'out and back' : 'loop';
+    const out = [type === 'open' ? 'It starts at '+name+' and finishes somewhere else.' : 'It starts and ends at '+name+'.'];
+    if (near) out.push(far === '0.00' ? 'That matches the '+asked+' you asked for.' : 'That is '+far+' km '+(gap>0?'over':'under')+' the '+asked+' you asked for, within the 0.05 km limit.');
+    else out.push('That is '+far+' km '+(gap>0?'over':'short of')+' the '+asked+' you asked for. It is the closest I found here, but it is outside the 0.05 km limit.');
+    if (r.plain) out.push('I found no good round way here, so it comes back on the same path.');
+    else if (r.tail) out.push('To reach the distance, it passes the finish, goes '+(r.tail/2000).toFixed(2)+' km further and comes back.');
+    else if (type === 'loop' && r.again > goal*.1) out.push('About '+tidy(r.again/1000)+' km of it uses the same road twice.');
+    if (r.gap > 100) out.push('The nearest path is '+(r.gap/1000).toFixed(2)+' km away, so the route begins there.');
+    finish(out.join(' '), km(r.m)+' km '+shape, 'Another one', type === 'open' ? 'Loop instead' : 'Open instead', ...(want.here ? [] : ['Use my location']));
+  } catch (e) {
+    if (id !== job || e.message === 'stopped') return note.remove();
+    finish(e.message === 'none' || /^No/.test(e.message) ? 'I can’t find walking paths near there. Move the map closer to a road or path, then try again.' : 'The path service is not answering right now. Check your internet connection, or try again in a minute.', '', 'Again');
+  }
+};
+
+const talk = said => {
+  said = said.trim(); if (!said) return;
+  bubble('me', said); chips();
+  const r = read(said), busy = !!$('chatlog').querySelector('.wait');
+  if (busy) { job++; $('chatlog').querySelectorAll('.wait').forEach(p => p.remove()) }
+  if (r.stop) return bubble('bot', 'Stopped.'), chips(...(want.km && want.type ? ['Again'] : []));
+  if (!r.km && !r.type && !r.again && !r.here && !r.plain) { bubble('bot', 'I find walking routes by distance. Try “find me a 10 km loop” or “5 km open”.'); return chips('3 km','5 km','10 km') }
+  if (r.here) want.here = true;
+  if (r.plain && !r.km && !r.type && !r.again && !r.here) want.km = 0;    // "find me a route": ask how far
+  if (r.km) { want.km = r.mile ? +r.km.toFixed(2) : r.km; if (!r.keep) want.type = '' }
+  if (r.type) want.type = r.type;
+  if (!want.km) { bubble('bot', 'How many km should it be?'); return chips('3 km','5 km','10 km') }
+  if (want.km < .3 || want.km > 60) { want.km = 0; bubble('bot', 'I can find routes from 0.3 km to 60 km. What distance would you like?'); return chips('3 km','5 km','10 km') }
+  if (!want.type) { bubble('bot', (r.mile ? 'That is '+tidy(want.km)+' km. ' : tidy(want.km)+' km. ')+'Should it be a loop that ends where it starts, or an open route that finishes somewhere else?'); return chips('Loop','Open') }
+  go();
+};
+const openChat = on => {
+  $('chat').hidden = !on; $('chatbtn').hidden = on; $('chatbtn').setAttribute('aria-expanded', on); paint();
+  if (on && !greeted) { greeted = true; bubble('bot', 'Tell me how far you want to go, like “find me a 10 km”. I’ll start from your start point, or the middle of the map if you haven’t set one.'); chips('3 km','5 km','10 km') }
+  if (!on) $('chatbtn').focus(); else if (!matchMedia('(pointer:coarse)').matches) $('asktext').focus();
+};
+$('chatbtn').onclick = () => openChat(true);
+$('chatclose').onclick = () => openChat(false);
+$('askform').onsubmit = e => { e.preventDefault(); const t = $('asktext').value; $('asktext').value = ''; talk(t) };
+$('chat').addEventListener('keydown', e => { if (e.key === 'Escape') openChat(false) });
 
 /* ---------- pick up the last route ---------- */
 if (Array.isArray(saved.route) && saved.route.length) hist = [saved.route.filter(p => Array.isArray(p) && p.length).map(pts => ({pts, raw:pts, busy:false, done:Promise.resolve()}))];
